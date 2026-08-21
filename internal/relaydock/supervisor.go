@@ -67,18 +67,6 @@ func (s *Supervisor) Run(now time.Time) SupervisorResult {
 	return result
 }
 
-func (s *Supervisor) PurgeCount() int {
-	return len(s.Reaper.History())
-}
-
-func (s *Supervisor) PurgeIDs() []string {
-	result := make([]string, 0)
-	for _, reap := range s.Reaper.History() {
-		result = append(result, reap.Purged...)
-	}
-	return result
-}
-
 func (s *Supervisor) reconfirmStale(now time.Time) int {
 	deadline := now.Add(-s.Interval)
 	stale := s.Service.ReceiptLedger.OpenSince(deadline, s.Service.Receipts)

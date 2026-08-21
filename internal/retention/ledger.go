@@ -58,13 +58,22 @@ func (l *Ledger) PurgeExpired(now time.Time) []string {
 			expired = append(expired, id)
 		}
 	}
+	purgedSet := make(map[string]bool)
 	for _, id := range expired {
 		entry := l.entries[id]
 		entry.Purged = true
 		l.entries[id] = entry
 		l.purged = append(l.purged, id)
 		delete(l.entries, id)
+		purgedSet[id] = true
 	}
+	kept := l.order[:0]
+	for _, id := range l.order {
+		if !purgedSet[id] {
+			kept = append(kept, id)
+		}
+	}
+	l.order = kept
 	return expired
 }
 
