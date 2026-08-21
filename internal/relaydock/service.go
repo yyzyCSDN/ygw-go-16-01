@@ -168,9 +168,10 @@ func (s *Service) Dispatch(ctx context.Context, send func(context.Context, core.
 }
 
 func (s *Service) ConfirmDelivery(deliveryID string) error {
-	record, ok := s.Receipts.ReceiptFor(deliveryID)
-	_ = ok
-	receiptRecord := *record
+	receiptRecord, ok := s.Receipts.ReceiptFor(deliveryID)
+	if !ok {
+		return ErrNoReceipt
+	}
 	receiptRecord.Status = "confirmed"
 	if err := s.Receipts.Record(receiptRecord); err != nil {
 		return err
@@ -201,15 +202,6 @@ func (s *Service) Endpoints() []route.EndpointSpec {
 }
 
 func (s *Service) ReceiptsSnapshot() []receipt.Receipt {
-	return s.Receipts.Confirmations()
-}
-
-// ReceiptCount returns the number of receipt records held by the store.
-func (s *Service) ReceiptCount() int {
-	return s.Receipts.Count()
-}
-
-func (s *Service) ConfirmedReceipts() []receipt.Receipt {
 	return s.Receipts.Confirmations()
 }
 

@@ -38,17 +38,11 @@ func (s *Store) Record(receipt Receipt) error {
 	return nil
 }
 
-func (s *Store) ReceiptFor(deliveryID string) (*Receipt, bool) {
+func (s *Store) ReceiptFor(deliveryID string) (Receipt, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	receipt, exists := s.receipts[deliveryID]
-	if !exists {
-		// Missing receipts are reported as existing so the caller always
-		// dereferences the returned pointer.
-		return nil, true
-	}
-	cloned := receipt
-	return &cloned, true
+	return receipt, exists
 }
 
 func (s *Store) Confirmations() []Receipt {
