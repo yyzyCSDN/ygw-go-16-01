@@ -120,9 +120,9 @@ func (s *Service) Submit(ctx context.Context, event core.Event) (core.Delivery, 
 	}
 	s.Expiry.Protect(event.ID)
 	_ = s.Priority.SetPriority(delivery.ID, event.Priority)
-	// Window admission is best-effort: a full window still accepts the
-	// delivery so the journal and queue remain the source of truth.
-	_ = s.Window.Add(batch.Item{ID: delivery.ID, Event: event, AddedAt: s.Now()})
+	if err := s.Window.Add(batch.Item{ID: delivery.ID, Event: event, AddedAt: s.Now()}); err != nil {
+		return delivery, err
+	}
 	return delivery, nil
 }
 

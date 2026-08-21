@@ -112,21 +112,6 @@ func (w *Window) Capacity() int {
 	return w.capacity
 }
 
-// WindowIDs returns the item ids currently queued in the window.
-func (w *Window) WindowIDs() []string {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	result := make([]string, 0, len(w.order))
-	for _, id := range w.order {
-		result = append(result, id)
-	}
-	return result
-}
-
-func (w *Window) WindowLen() int {
-	return w.Len()
-}
-
 func (w *Window) Interval() time.Duration {
 	return w.interval
 }
