@@ -172,13 +172,17 @@ func (s *Service) ConfirmDelivery(deliveryID string) error {
 	if !ok {
 		return ErrNoReceipt
 	}
+	// The delivery must be open in the confirmation ledger, i.e. it must have
+	// been dispatched and awaited confirmation. Confirming a delivery that was
+	// never opened is an error so operators cannot be misled into thinking a
+	// confirmation was tracked when only an orphan receipt existed.
+	if err := s.ReceiptLedger.Confirm(deliveryID); err != nil {
+		return err
+	}
 	receiptRecord.Status = "confirmed"
 	if err := s.Receipts.Record(receiptRecord); err != nil {
 		return err
 	}
-	// The open-ledger confirmation is best-effort: a delivery with a
-	// receipt is confirmed even when its ledger entry was never opened.
-	_ = s.ReceiptLedger.Confirm(deliveryID)
 	if delivery, ok := s.Store.Get(deliveryID); ok {
 		s.Expiry.Unprotect(delivery.Event.ID)
 	}

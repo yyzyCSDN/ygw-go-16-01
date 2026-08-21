@@ -11,6 +11,7 @@ import (
 	"example.com/relaydock/internal/expiry"
 	"example.com/relaydock/internal/journal"
 	"example.com/relaydock/internal/queue"
+	"example.com/relaydock/internal/receipt"
 	"example.com/relaydock/internal/retention"
 	"example.com/relaydock/internal/route"
 	"example.com/relaydock/internal/store"
@@ -154,3 +155,35 @@ func TestRelayDockPriorityWindow(t *testing.T) {
 		t.Fatalf("priority order wrong: %+v", order)
 	}
 }
+
+func TestRelayDockConfirmUnopenedDeliveryFails(t *testing.T) {
+	svc, now := newFixture(t)
+	// A receipt exists for this delivery, but it was never dispatched through
+	// the ledger, so it never entered the open ("to be confirmed") book. Such a
+	// confirmation must fail rather than silently report success.
+	deliveryID := "delivery-orphan"
+	if err := svc.Receipts.Record(receipt.Receipt{
+		DeliveryID: deliveryID,
+		Endpoint:   "endpoint-a",
+		Attempt:    1,
+		Status:     "delivered",
+		At:         now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ConfirmDelivery(deliveryID); !errors.Is(err, receipt.ErrUnknownDelivery) {
+		t.Fatalf("confirming a delivery with no open ledger entry must fail with ErrUnknownDelivery, got %v", err)
+	}
+	// The receipt must remain unconfirmed after the failed confirmation.
+	record, ok := svc.Receipts.ReceiptFor(deliveryID)
+	if !ok {
+		t.Fatal("receipt disappeared after failed confirmation")
+	}
+	if record.Status == "confirmed" {
+		t.Fatal("failed confirmation must not flip the receipt to confirmed")
+	}
+	if open := svc.OpenDeliveries(); len(open) != 0 {
+		t.Fatalf("orphan confirmation leaked an open entry: %v", open)
+	}
+}
+
