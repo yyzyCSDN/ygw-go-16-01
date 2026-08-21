@@ -78,8 +78,13 @@ func (f *Flusher) FlushedCount() int {
 func (f *Flusher) FlushFor(endpoint string, now time.Time) ([]Item, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	// The window-ready check is intentionally skipped: flush is triggered by
-	// an explicit endpoint dispatch and drains whatever is queued.
+	// Respect the batch window: an explicit per-endpoint dispatch must not
+	// drain items while the window has not yet elapsed, otherwise the backlog
+	// is released early and the interval becomes meaningless. Wait until the
+	// window is ready, then drain only this endpoint's items.
+	if !f.window.Ready(now) {
+		return nil, nil
+	}
 	groups := f.window.GroupByEndpoint()
 	items := groups[endpoint]
 	if len(items) == 0 {
