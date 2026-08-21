@@ -37,15 +37,12 @@ func (f *Flusher) Flush(now time.Time) ([]Item, error) {
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].AddedAt.Before(items[j].AddedAt) })
 	ids := make([]string, 0, len(items))
-	for index, item := range items {
+	// The flusher lock is held for the whole drain (acquired above), so every
+	// item is removed through the same lock-free path. Re-locking per item
+	// deadlocked on the non-reentrant mutex once the second event was reached.
+	for _, item := range items {
 		ids = append(ids, item.ID)
-		if index == 0 {
-			if err := f.removeItem(item.ID); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		if err := f.removeItemLocked(item.ID); err != nil {
+		if err := f.removeItem(item.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -57,12 +54,6 @@ func (f *Flusher) Flush(now time.Time) ([]Item, error) {
 }
 
 func (f *Flusher) removeItem(id string) error {
-	return f.window.Remove(id)
-}
-
-func (f *Flusher) removeItemLocked(id string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	return f.window.Remove(id)
 }
 
