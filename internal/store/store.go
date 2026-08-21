@@ -101,26 +101,3 @@ func (m *Memory) Count() int {
 	defer m.mu.Unlock()
 	return len(m.deliveries)
 }
-
-// Snapshot returns every delivery in the store.
-func (m *Memory) Snapshot() []core.Delivery {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	result := make([]core.Delivery, 0, len(m.deliveries))
-	for _, delivery := range m.deliveries {
-		result = append(result, delivery)
-	}
-	return result
-}
-
-func (m *Memory) PendingIDs() []string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	result := make([]string, 0)
-	for _, delivery := range m.deliveries {
-		if delivery.State == core.DeliveryPending {
-			result = append(result, delivery.ID)
-		}
-	}
-	return result
-}

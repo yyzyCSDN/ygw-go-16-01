@@ -236,9 +236,10 @@ func (s *Service) ActiveCount() int {
 func (s *Service) SubmitBatch(ctx context.Context, events []core.Event) ([]core.Delivery, error) {
 	created := make([]core.Delivery, 0, len(events))
 	for _, event := range events {
-		// The caller context is intentionally ignored for the whole batch;
-		// admission proceeds with a background context.
-		delivery, err := s.Submit(context.Background(), event)
+		if err := ctx.Err(); err != nil {
+			return created, err
+		}
+		delivery, err := s.Submit(ctx, event)
 		if err != nil {
 			return created, err
 		}
