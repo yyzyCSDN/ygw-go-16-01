@@ -363,26 +363,6 @@ func (s *Service) FlushedBatches() int {
 	return s.Flusher.FlushedCount()
 }
 
-// FlushHistoryCount returns the number of flush records retained by the
-// flusher, including batches drained by other dispatchers.
-func (s *Service) FlushHistoryCount() int {
-	return len(s.Flusher.History())
-}
-
-// FlushSnapshot returns a snapshot of the flusher history for reporting.
-func (s *Service) FlushSnapshot() []batch.Flush {
-	return s.Flusher.History()
-}
-
-func (s *Service) FlushForIDs(endpoint string) []string {
-	items, _ := s.Flusher.FlushFor(endpoint, s.Now())
-	ids := make([]string, 0, len(items))
-	for _, item := range items {
-		ids = append(ids, item.ID)
-	}
-	return ids
-}
-
 func (s *Service) VerifyReceipt(deliveryID, endpoint string, attempt int, signature string) error {
 	return s.Verifier.Verify(deliveryID, endpoint, attempt, signature)
 }
