@@ -176,9 +176,9 @@ func (s *Service) ConfirmDelivery(deliveryID string) error {
 	if err := s.Receipts.Record(receiptRecord); err != nil {
 		return err
 	}
-	// The open-ledger confirmation is best-effort: a delivery with a
-	// receipt is confirmed even when its ledger entry was never opened.
-	_ = s.ReceiptLedger.Confirm(deliveryID)
+	if err := s.ReceiptLedger.Confirm(deliveryID); err != nil {
+		return err
+	}
 	if delivery, ok := s.Store.Get(deliveryID); ok {
 		s.Expiry.Unprotect(delivery.Event.ID)
 	}

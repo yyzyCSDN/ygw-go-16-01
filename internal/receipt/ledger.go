@@ -37,24 +37,6 @@ func (l *Ledger) OpenCount() int {
 	return len(l.open)
 }
 
-// OpenIDs returns the currently open delivery ids.
-func (l *Ledger) OpenIDs() []string {
-	result := make([]string, 0, len(l.open))
-	for id := range l.open {
-		result = append(result, id)
-	}
-	sort.Strings(result)
-	return result
-}
-
-func (l *Ledger) OpenSummary() map[string]bool {
-	result := make(map[string]bool, len(l.open))
-	for id := range l.open {
-		result[id] = true
-	}
-	return result
-}
-
 func (l *Ledger) OpenDeliveries() []string {
 	result := make([]string, 0, len(l.open))
 	for id := range l.open {
