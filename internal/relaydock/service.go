@@ -232,13 +232,17 @@ func (s *Service) ActiveCount() int {
 }
 
 // SubmitBatch submits several events at once and returns the deliveries that
-// were newly created.
+// were newly created. It honors the caller context: the cancellation signal is
+// checked before each round, so a cancelled context stops the batch
+// immediately, admits no further events, and returns the context error
+// alongside the deliveries already created.
 func (s *Service) SubmitBatch(ctx context.Context, events []core.Event) ([]core.Delivery, error) {
 	created := make([]core.Delivery, 0, len(events))
 	for _, event := range events {
-		// The caller context is intentionally ignored for the whole batch;
-		// admission proceeds with a background context.
-		delivery, err := s.Submit(context.Background(), event)
+		if err := ctx.Err(); err != nil {
+			return created, err
+		}
+		delivery, err := s.Submit(ctx, event)
 		if err != nil {
 			return created, err
 		}
