@@ -67,18 +67,6 @@ func (s *Supervisor) Run(now time.Time) SupervisorResult {
 	return result
 }
 
-func (s *Supervisor) SweepCount() int {
-	return len(s.Sweeper.History())
-}
-
-func (s *Supervisor) SweepExpiredCount() int {
-	count := 0
-	for _, sweep := range s.Sweeper.History() {
-		count += len(sweep.Expired)
-	}
-	return count
-}
-
 func (s *Supervisor) reconfirmStale(now time.Time) int {
 	deadline := now.Add(-s.Interval)
 	stale := s.Service.ReceiptLedger.OpenSince(deadline, s.Service.Receipts)

@@ -39,10 +39,10 @@ func (s *Sweeper) Run(events []core.Event, now time.Time, limit int) []string {
 	}
 	expired := s.scanner.ScanByLimit(events, now, limit)
 	s.mu.Lock()
-	// Reuse the backing buffer of the sweep history so retained readers see
-	// the most recent pass without a fresh allocation.
-	s.sweeps = s.sweeps[:0]
 	s.sweeps = append(s.sweeps, Sweep{At: now, Expired: append([]string(nil), expired...), Remaining: len(events) - len(expired)})
+	if len(s.sweeps) > 32 {
+		s.sweeps = s.sweeps[len(s.sweeps)-32:]
+	}
 	s.lastRun = now
 	s.mu.Unlock()
 	return expired
@@ -51,7 +51,9 @@ func (s *Sweeper) Run(events []core.Event, now time.Time, limit int) []string {
 func (s *Sweeper) History() []Sweep {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.sweeps
+	result := make([]Sweep, len(s.sweeps))
+	copy(result, s.sweeps)
+	return result
 }
 
 func (s *Sweeper) LastRun() (time.Time, bool) {
