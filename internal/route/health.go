@@ -80,17 +80,16 @@ func (h *HealthTracker) Apply(registry *Registry, now time.Time) map[string]int 
 	sort.Strings(endpoints)
 	result := make(map[string]int)
 	for _, endpoint := range endpoints {
+		if _, ok := registry.Endpoint(endpoint); !ok {
+			continue
+		}
 		if h.Healthy(endpoint, now) {
 			_ = registry.UpdateHealth(endpoint, 1)
 		} else {
 			_ = registry.UpdateHealth(endpoint, -1)
 		}
-		spec, ok := registry.Endpoint(endpoint)
-		if ok {
-			result[endpoint] = spec.HealthScore
-		} else {
-			result[endpoint] = 0
-		}
+		spec, _ := registry.Endpoint(endpoint)
+		result[endpoint] = spec.HealthScore
 	}
 	return result
 }

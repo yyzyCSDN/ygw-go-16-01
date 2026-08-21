@@ -67,18 +67,6 @@ func (s *Supervisor) Run(now time.Time) SupervisorResult {
 	return result
 }
 
-func (s *Supervisor) HealthReport() map[string]int {
-	return s.Health.Apply(s.Service.Registry, s.Service.Now())
-}
-
-func (s *Supervisor) HealthScores() map[string]int {
-	result := make(map[string]int)
-	for _, spec := range s.Service.Registry.Snapshot() {
-		result[spec.ID] = spec.HealthScore
-	}
-	return result
-}
-
 func (s *Supervisor) reconfirmStale(now time.Time) int {
 	deadline := now.Add(-s.Interval)
 	stale := s.Service.ReceiptLedger.OpenSince(deadline, s.Service.Receipts)
