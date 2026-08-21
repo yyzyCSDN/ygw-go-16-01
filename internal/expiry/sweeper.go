@@ -51,7 +51,18 @@ func (s *Sweeper) Run(events []core.Event, now time.Time, limit int) []string {
 func (s *Sweeper) History() []Sweep {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.sweeps
+	// Return a fully detached snapshot: a fresh backing array holding copies
+	// of every sweep, each with its own copy of the Expired slice. A returned
+	// history must not alias the internal buffer, so a subsequent Run that
+	// reuses or rewrites s.sweeps cannot mutate results already handed out.
+	result := make([]Sweep, len(s.sweeps))
+	for i, sweep := range s.sweeps {
+		expired := make([]string, len(sweep.Expired))
+		copy(expired, sweep.Expired)
+		sweep.Expired = expired
+		result[i] = sweep
+	}
+	return result
 }
 
 func (s *Sweeper) LastRun() (time.Time, bool) {
