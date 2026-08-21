@@ -120,9 +120,16 @@ func (s *Service) Submit(ctx context.Context, event core.Event) (core.Delivery, 
 	}
 	s.Expiry.Protect(event.ID)
 	_ = s.Priority.SetPriority(delivery.ID, event.Priority)
-	// Window admission is best-effort: a full window still accepts the
-	// delivery so the journal and queue remain the source of truth.
-	_ = s.Window.Add(batch.Item{ID: delivery.ID, Event: event, AddedAt: s.Now()})
+	if err := s.Window.Add(batch.Item{ID: delivery.ID, Event: event, AddedAt: s.Now()}); err != nil {
+		// The window is full: the event was not admitted for batching, so a
+		// successful submit would silently drop it. Roll back the reservation,
+		// journal and queue entries created above and surface the error so the
+		// caller knows the event was not accepted.
+		s.Store.RollbackReservation(event.IdempotencyKey, delivery.ID)
+		s.Expiry.Unprotect(event.ID)
+		_, _ = s.Journal.Append(journal.Entry{Delivery: delivery.ID, Event: event, Transition: core.DeliveryDead, At: s.Now()})
+		return core.Delivery{}, err
+	}
 	return delivery, nil
 }
 

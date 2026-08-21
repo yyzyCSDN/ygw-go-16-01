@@ -3,6 +3,7 @@ package relaydock
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -154,3 +155,82 @@ func TestRelayDockPriorityWindow(t *testing.T) {
 		t.Fatalf("priority order wrong: %+v", order)
 	}
 }
+
+// TestRelayDockSubmitRejectsOverflowWhenWindowFull is the regression test for
+// submitting an event once the batch window is already full. Previously Submit
+// returned a successful delivery even though the event was not admitted into
+// the window, so it would never be batch-dispatched — a silent drop. Now the
+// window-full error must be surfaced, and the partial reservation must be
+// rolled back so the overflow event is neither half-stored nor silently lost.
+func TestRelayDockSubmitRejectsOverflowWhenWindowFull(t *testing.T) {
+	svc, now := newFixture(t)
+	capacity := svc.WindowCapacity()
+
+	// Fill the window to its exact capacity.
+	for i := 0; i < capacity; i++ {
+		idx := i
+		event := core.Event{
+			ID:             fmt.Sprintf("evt-%d", idx),
+			Tenant:         "acme",
+			Endpoint:       "endpoint-a",
+			IdempotencyKey: fmt.Sprintf("key-%d", idx),
+			Payload:        []byte{byte('a' + idx%26)},
+			Priority:       idx % 5,
+			CreatedAt:      now,
+		}
+		if _, err := svc.Submit(context.Background(), event); err != nil {
+			t.Fatalf("fill submit %d: unexpected error: %v", idx, err)
+		}
+	}
+	if got := len(svc.WindowSnapshot()); got != capacity {
+		t.Fatalf("window fill = %d, want %d", got, capacity)
+	}
+
+	// One more event must be rejected — not silently accepted.
+	overflow := core.Event{
+		ID:             "evt-overflow",
+		Tenant:        "acme",
+		Endpoint:      "endpoint-a",
+		IdempotencyKey: "key-overflow",
+		Payload:       []byte("overflow"),
+		CreatedAt:     now,
+	}
+	delivery, err := svc.Submit(context.Background(), overflow)
+	if err == nil {
+		t.Fatalf("overflow submit returned nil error; window-full must be surfaced (delivery=%+v)", delivery)
+	}
+	if !errors.Is(err, core.ErrWindowFull) {
+		t.Fatalf("overflow submit: expected core.ErrWindowFull, got %v", err)
+	}
+	if !errors.Is(err, batch.ErrWindowFull) {
+		t.Fatalf("overflow submit: expected batch.ErrWindowFull, got %v", err)
+	}
+	if delivery.ID != "" {
+		t.Fatalf("overflow submit: expected zero delivery on error, got %+v", delivery)
+	}
+
+	// The rejected event must not be in the window — it would otherwise be
+	// dispatched later as if it had been accepted.
+	for _, item := range svc.WindowSnapshot() {
+		if item.Event.ID == overflow.ID {
+			t.Fatalf("rejected overflow event %q present in window", overflow.ID)
+		}
+	}
+
+	// The reservation must have been rolled back: the overflow delivery is
+	// not retained by the store and cannot be fetched by id.
+	if _, ok := svc.Store.Get("delivery-endpoint-a-key-overflow"); ok {
+		t.Fatalf("rejected overflow delivery must not be retained by the store")
+	}
+
+	// The batch window still holds exactly the accepted events, so later
+	// dispatch drains only those and never the overflow event.
+	delivered, err := svc.Dispatch(context.Background(), func(context.Context, core.Event) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if delivered != capacity {
+		t.Fatalf("dispatched = %d, want %d (overflow must not slip through)", delivered, capacity)
+	}
+}
+

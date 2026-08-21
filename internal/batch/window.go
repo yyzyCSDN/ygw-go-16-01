@@ -9,7 +9,9 @@ import (
 )
 
 var (
-	ErrWindowFull  = errors.New("batch: window is full")
+	// ErrWindowFull mirrors core.ErrWindowFull so callers can match either
+	// symbol with errors.Is regardless of which package surfaced the error.
+	ErrWindowFull  = core.ErrWindowFull
 	ErrUnknownItem = errors.New("batch: unknown item")
 )
 
