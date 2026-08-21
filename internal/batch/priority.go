@@ -38,8 +38,11 @@ func (p *PriorityWindow) PriorityOrder() []Item {
 }
 
 func (p *PriorityWindow) Take(id string) error {
+	if err := p.window.Remove(id); err != nil {
+		return err
+	}
 	delete(p.priority, id)
-	return p.window.Remove(id)
+	return nil
 }
 
 func (p *PriorityWindow) Count() int {

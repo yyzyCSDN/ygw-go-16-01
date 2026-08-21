@@ -355,28 +355,6 @@ func (s *Service) WindowCapacity() int {
 	return s.Window.Capacity()
 }
 
-// PriorityCount returns the number of priority mappings tracked by the
-// priority window.
-func (s *Service) PriorityCount() int {
-	count := 0
-	for _, item := range s.Window.Snapshot() {
-		if _, ok := s.Priority.Priority(item.ID); ok {
-			count++
-		}
-	}
-	return count
-}
-
-func (s *Service) PrioritySnapshot() map[string]int {
-	result := make(map[string]int)
-	for _, item := range s.Window.Snapshot() {
-		if priority, ok := s.Priority.Priority(item.ID); ok {
-			result[item.ID] = priority
-		}
-	}
-	return result
-}
-
 func (s *Service) QueueCapacity() int {
 	return s.Queue.Capacity()
 }
