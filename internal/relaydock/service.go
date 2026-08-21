@@ -250,14 +250,6 @@ func (s *Service) SubmitBatch(ctx context.Context, events []core.Event) ([]core.
 
 // DispatchByEndpoint drains the batch window per endpoint and delivers the
 // items of the given endpoint only.
-func (s *Service) FlushHistorySnapshot() []batch.Flush {
-	return s.Flusher.History()
-}
-
-func (s *Service) FlushRecordCount() int {
-	return s.Flusher.FlushedCount()
-}
-
 func (s *Service) DispatchByEndpoint(ctx context.Context, endpoint string, send func(context.Context, core.Event) error) (int, error) {
 	if send == nil {
 		return 0, ErrSendFailed
